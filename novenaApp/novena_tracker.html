@@ -320,21 +320,66 @@
     background: var(--accent-soft);
     border: 1px solid #e6d5a3;
     border-radius: 10px;
-    padding: 12px 14px;
+    padding: 0 14px 12px 14px;
     margin: 12px 0;
     font-size: 0.92rem;
     line-height: 1.55;
     color: var(--text);
     white-space: pre-wrap;
+    max-height: 235px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .explanation-title {
+    position: sticky;
+    top: 0;
+    background: var(--accent-soft);
+    padding: 10px 0 6px 0;
+    margin-bottom: 4px;
+    border-bottom: 1px solid rgba(124, 94, 11, 0.15);
     font-size: 0.76rem;
     text-transform: uppercase;
     letter-spacing: 0.7px;
     font-weight: 700;
     color: #7c5e0b;
-    margin-bottom: 4px;
+    z-index: 1;
+  }
+
+  .audio-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: #f5f2f8;
+    border: 1px solid #dfd7ea;
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin: 10px 0 4px 0;
+  }
+
+  .voice-select {
+    margin: 0;
+    padding: 6px 8px;
+    font-size: 0.8rem;
+    border-radius: 8px;
+    border: 1px solid #c7bdd6;
+    background: #fff;
+    color: var(--primary);
+    max-width: 175px;
+  }
+
+  .btn-listen {
+    background: var(--primary);
+    color: #fff;
+    padding: 7px 14px;
+    font-size: 0.85rem;
+    border-radius: 8px;
+  }
+
+  .btn-listen.speaking {
+    background: var(--danger);
   }
   
   .prayer-box {
@@ -615,6 +660,22 @@
           <button type="button" class="btn-outline" style="padding:4px 10px; font-size:0.78rem;" onclick="resetCurrentDayReps()">Reset Day</button>
         </div>
         <div class="rep-pips" id="repPipsContainer"></div>
+      </div>
+
+      <!-- LISTEN TO PRAYER (OFFLINE TEXT-TO-SPEECH) -->
+      <!-- LISTEN TO PRAYER (OFFLINE TEXT-TO-SPEECH) -->
+      <div id="audioPlayerBar" class="audio-bar">
+        <span style="font-size: 0.84rem; font-weight: 600; color: var(--primary);" id="audioStatusLabel">
+          Listen to Prayer
+        </span>
+        <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
+          <select id="voiceSelect" class="voice-select" onchange="savePreferredVoice()" title="Choose reading voice">
+            <option value="">Default Voice</option>
+          </select>
+          <button type="button" class="btn-listen" id="listenPrayerBtn" onclick="toggleSpeakPrayer()">
+            &#9654; Listen
+          </button>
+        </div>
       </div>
 
       <div class="prayer-box" id="prayOpeningBox"></div>
@@ -1061,6 +1122,7 @@
   }
 
   function showHome() {
+    stopSpeakingPrayer();
     document.getElementById("homeView").classList.remove("hidden");
     document.getElementById("prayView").classList.add("hidden");
     document.getElementById("editView").classList.add("hidden");
@@ -1079,6 +1141,129 @@
     document.getElementById("editView").classList.add("hidden");
     document.getElementById("prayView").classList.remove("hidden");
     renderPrayView();
+  }
+
+  const VOICE_PREF_KEY = "novena_preferred_voice";
+  let availableVoices = [];
+
+  function populateVoiceList() {
+    if (!("speechSynthesis" in window)) return;
+    const select = document.getElementById("voiceSelect");
+    if (!select) return;
+
+    const allVoices = window.speechSynthesis.getVoices();
+    if (!allVoices.length) return;
+
+    // Show English voices first, followed by any other installed voices
+    const englishVoices = allVoices.filter(v => v.lang && v.lang.toLowerCase().startsWith("en"));
+    const otherVoices = allVoices.filter(v => !v.lang || !v.lang.toLowerCase().startsWith("en"));
+    availableVoices = [...englishVoices, ...otherVoices];
+
+    const savedVoiceURI = localStorage.getItem(VOICE_PREF_KEY) || "";
+    select.innerHTML = `<option value="">Default Voice</option>`;
+
+    availableVoices.forEach(voice => {
+      const opt = document.createElement("option");
+      opt.value = voice.voiceURI;
+      const cleanName = voice.name.replace(/^Microsoft |^Google |Android Speech Recognition and Synthesis from Google /gi, "");
+      opt.textContent = `${cleanName} (${voice.lang})`;
+      if (voice.voiceURI === savedVoiceURI) {
+        opt.selected = true;
+      }
+      select.appendChild(opt);
+    });
+  }
+
+  function savePreferredVoice() {
+    const select = document.getElementById("voiceSelect");
+    if (!select) return;
+    localStorage.setItem(VOICE_PREF_KEY, select.value);
+    if (isSpeakingPrayer) {
+      stopSpeakingPrayer();
+    }
+  }
+
+  if ("speechSynthesis" in window) {
+    populateVoiceList();
+    window.speechSynthesis.onvoiceschanged = populateVoiceList;
+  }
+
+  let isSpeakingPrayer = false;
+
+  function stopSpeakingPrayer() {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    isSpeakingPrayer = false;
+    const btn = document.getElementById("listenPrayerBtn");
+    const label = document.getElementById("audioStatusLabel");
+    if (btn) {
+      btn.textContent = "▶ Listen";
+      btn.classList.remove("speaking");
+    }
+    if (label) {
+      label.textContent = "Listen to Today's Prayer";
+    }
+  }
+
+  function toggleSpeakPrayer() {
+    if (!("speechSynthesis" in window)) {
+      alert("Read-aloud audio is not supported in this browser.");
+      return;
+    }
+
+    if (isSpeakingPrayer || window.speechSynthesis.speaking) {
+      stopSpeakingPrayer();
+      return;
+    }
+
+    const n = state.novenas.find(item => item.id === activeNovenaId);
+    if (!n) return;
+
+    const parts = [];
+    if (n.openingPrayer && n.openingPrayer.trim()) {
+      parts.push(n.openingPrayer.trim());
+    }
+    if (n.hasCustomDays && n.dailyPrayers && n.dailyPrayers[viewingDay - 1] && n.dailyPrayers[viewingDay - 1].trim()) {
+      parts.push(n.dailyPrayers[viewingDay - 1].trim());
+    }
+    if (n.closingPrayer && n.closingPrayer.trim()) {
+      parts.push(n.closingPrayer.trim());
+    }
+
+    const fullText = parts.join("\n\n");
+    if (!fullText) {
+      alert("There is no prayer text to read for this day.");
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(fullText);
+    const selectedURI = document.getElementById("voiceSelect")?.value || localStorage.getItem(VOICE_PREF_KEY);
+    if (selectedURI && availableVoices.length > 0) {
+      const chosenVoice = availableVoices.find(v => v.voiceURI === selectedURI);
+      if (chosenVoice) {
+        utterance.voice = chosenVoice;
+      }
+    }
+    utterance.rate = 0.92;  // Slightly slower, reverent prayer cadence
+    utterance.pitch = 1.0;
+
+    utterance.onend = () => stopSpeakingPrayer();
+    utterance.onerror = () => stopSpeakingPrayer();
+
+    isSpeakingPrayer = true;
+    const btn = document.getElementById("listenPrayerBtn");
+    const label = document.getElementById("audioStatusLabel");
+    if (btn) {
+      btn.textContent = "■ Stop";
+      btn.classList.add("speaking");
+    }
+    if (label) {
+      label.textContent = "Reading prayer aloud...";
+    }
+
+    window.speechSynthesis.speak(utterance);
   }
 
   function renderPrayView() {
@@ -1242,6 +1427,7 @@
   }
 
   function selectViewingDay(dayNum) {
+    stopSpeakingPrayer();
     const n = state.novenas.find(item => item.id === activeNovenaId);
     if (!n) return;
 
@@ -1426,6 +1612,7 @@
   }
 
   function editCurrentNovena() {
+    stopSpeakingPrayer();
     const n = state.novenas.find(item => item.id === activeNovenaId);
     if (n) openEditor(n);
   }
