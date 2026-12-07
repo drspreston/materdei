@@ -77,6 +77,19 @@
     color: #e9dfca;
   }
 
+  .header-date {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(233, 223, 202, 0.35);
+    color: #fff6e0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+
   .container {
     max-width: 740px;
     margin: 0 auto;
@@ -192,10 +205,20 @@
   }
 
   .day-pills.many-days {
-    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
-    max-height: 170px;
+    grid-template-columns: repeat(auto-fill, minmax(26px, 1fr));
+    gap: 5px;
+    max-height: 96px;
     overflow-y: auto;
-    padding: 4px;
+    padding: 7px;
+    background: #fcfaf7;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overscroll-behavior: contain;
+  }
+
+  .day-pills.many-days .day-pill {
+    font-size: 0.72rem;
+    border-width: 1px;
   }
 
   .day-pill {
@@ -246,6 +269,33 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+
+  .rep-pips.many-reps {
+    max-height: 86px;
+    overflow-y: auto;
+    padding: 6px;
+    background: #ffffff;
+    border: 1px solid #dfd7ea;
+    border-radius: 8px;
+    overscroll-behavior: contain;
+  }
+
+  /* Compact progress bar for Home cards with > 27 days */
+  .progress-track {
+    width: 100%;
+    height: 10px;
+    background: #efe9df;
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 12px 0;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--success);
+    border-radius: 999px;
+    transition: width 0.25s ease;
   }
 
   .rep-pip {
@@ -511,6 +561,7 @@
     <h1>Novena Prayer Companion</h1>
   </div>
   <p>Custom day lengths &bull; Multi-repetition tracking &bull; Offline storage</p>
+  <div id="currentDateBadge" class="header-date"></div>
 </header>
 
 <div class="container">
@@ -618,6 +669,9 @@
       <button type="button" class="btn-success" id="markCompleteBtn" onclick="handlePrimaryPrayAction()">
               Mark Day 1 Complete
             </button>
+      <button type="button" class="btn-outline" id="resetNovenaBtn" style="width: 100%; margin-top: 10px;" onclick="resetEntireNovena()">
+        &#8635; Reset Progress &amp; Restart Novena Today
+      </button>
 
       <!-- PHONE NOTIFICATION & CALENDAR REMINDER -->
       <div class="reminder-bar">
@@ -902,6 +956,18 @@
     openNovena(newNovena.id);
   }
 
+  function renderCurrentDate() {
+    const el = document.getElementById("currentDateBadge");
+    if (!el) return;
+    const now = new Date();
+    el.textContent = now.toLocaleDateString(undefined, {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    });
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("novena_companion_v1");
@@ -965,16 +1031,14 @@
       const badgeText = isComplete ? `Completed (${total}/${total})` : `Day ${nextDayIdx + 1} of ${total}`;
 
       const repSummary = n.repsPerDay > 1 ? ` &bull; ${n.repsPerDay}x/day` : "";
-      const pillsClass = total > 9 ? "day-pills many-days" : "day-pills";
+      const totalSteps = total * n.repsPerDay;
+      const completedSteps = n.dayProgress.reduce((sum, c) => sum + Math.min(c || 0, n.repsPerDay), 0);
+      const pct = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
 
-      const pills = Array.from({ length: total }, (_, idx) => {
-        const count = n.dayProgress[idx] || 0;
-        let cls = "day-pill";
-        if (count >= n.repsPerDay) cls += " done";
-        else if (count > 0) cls += " partial";
-        else if (idx === nextDayIdx) cls += " current";
-        return `<div class="${cls}">${idx + 1}</div>`;
-      }).join("");
+      const visualProgressHtml = `
+        <div class="progress-track" title="${doneCount} of ${total} days completed (${pct}%)">
+          <div class="progress-fill" style="width: ${pct}%;"></div>
+        </div>`;
 
       return `
         <div class="card" onclick="openNovena('${n.id}')" style="cursor:pointer;">
@@ -987,7 +1051,7 @@
             </div>
             <span class="badge ${isComplete ? 'completed' : ''}">${badgeText}</span>
           </div>
-          <div class="${pillsClass}">${pills}</div>
+          ${visualProgressHtml}
           <div style="font-size:0.84rem; color:var(--primary); font-weight:600; text-align:right;">
             Tap to Pray &rarr;
           </div>
@@ -1024,6 +1088,7 @@
     const total = n.totalDays || 9;
     const doneCount = n.dayProgress.filter(c => c >= n.repsPerDay).length;
     document.getElementById("prayTitle").textContent = n.title;
+    document.getElementById("resetNovenaBtn").classList.toggle("hidden", doneCount < total);
 
     let metaParts = [];
     if (n.intention) metaParts.push(`Intention: ${n.intention}`);
@@ -1049,6 +1114,12 @@
       return `<button type="button" class="${cls}" onclick="selectViewingDay(${dayNum})">${dayNum}</button>`;
     }).join("");
 
+    // Auto-scroll active day circle into view inside the scroll box
+    const activePill = pillsContainer.querySelector(".day-pill.current");
+    if (activePill && total > 9) {
+      activePill.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+
     document.getElementById("activeDayLabel").textContent = `Day ${viewingDay} of ${total}`;
 
     const rosaryPanel = document.getElementById("rosaryPanel");
@@ -1065,10 +1136,17 @@
       repBox.classList.remove("hidden");
       document.getElementById("repProgressLabel").textContent =
         `Today's Repetitions: ${currentReps} of ${n.repsPerDay}`;
-      document.getElementById("repPipsContainer").innerHTML = Array.from({ length: n.repsPerDay }, (_, i) => {
+      const pipsContainer = document.getElementById("repPipsContainer");
+      pipsContainer.className = n.repsPerDay > 10 ? "rep-pips many-reps" : "rep-pips";
+      pipsContainer.innerHTML = Array.from({ length: n.repsPerDay }, (_, i) => {
         const filled = i < currentReps ? "filled" : "";
         return `<button type="button" class="rep-pip ${filled}" onclick="setDayRepCount(${i + 1})">${i + 1}</button>`;
       }).join("");
+
+      const nextPip = pipsContainer.querySelector(".rep-pip:not(.filled)");
+      if (nextPip && n.repsPerDay > 10) {
+        nextPip.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
     } else {
       repBox.classList.add("hidden");
     }
@@ -1164,6 +1242,18 @@
   }
 
   function selectViewingDay(dayNum) {
+    const n = state.novenas.find(item => item.id === activeNovenaId);
+    if (!n) return;
+
+    const current = n.dayProgress[dayNum - 1] || 0;
+    const isAlreadySelected = viewingDay === dayNum;
+    const isDayDone = current >= n.repsPerDay;
+
+    if (isAlreadySelected || isDayDone) {
+      n.dayProgress[dayNum - 1] = isDayDone ? 0 : n.repsPerDay;
+      saveState();
+    }
+
     viewingDay = dayNum;
     renderPrayView();
   }
@@ -1198,6 +1288,24 @@
         viewingDay++;
       }
     }
+    saveState();
+    renderPrayView();
+  }
+
+  function resetEntireNovena() {
+    const n = state.novenas.find(item => item.id === activeNovenaId);
+    if (!n) return;
+
+    const total = n.totalDays || 9;
+    if (!confirm(`Reset all ${total} days of "${n.title}" and set today as Day 1?`)) {
+      return;
+    }
+
+    n.dayProgress = Array(total).fill(0);
+    n.startDate = new Date().toISOString().split("T")[0];
+    delete n.lastNotified;
+    viewingDay = 1;
+
     saveState();
     renderPrayView();
   }
@@ -1586,6 +1694,7 @@
       .replace(/"/g, "&quot;");
   }
 
+  renderCurrentDate();
   loadState();
   populateLibraryDropdown();
   renderHome();
