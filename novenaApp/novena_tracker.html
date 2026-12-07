@@ -130,6 +130,7 @@
     width: 100%;
     padding: 14px;
     font-size: 1rem;
+    margin-top: 16px;
   }
 
   .btn-danger {
@@ -265,6 +266,27 @@
     color: #fff;
   }
 
+  .explanation-box {
+    background: var(--accent-soft);
+    border: 1px solid #e6d5a3;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 12px 0;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--text);
+    white-space: pre-wrap;
+  }
+
+  .explanation-title {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    font-weight: 700;
+    color: #7c5e0b;
+    margin-bottom: 4px;
+  }
+  
   .prayer-box {
     background: #fcfaf6;
     border-left: 3px solid var(--accent);
@@ -276,6 +298,28 @@
     line-height: 1.65;
     margin: 12px 0;
     color: #241f1c;
+  }
+
+  .notes-section {
+    background: #fcfaf7;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 12px 0;
+  }
+
+  .notes-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .notes-textarea {
+    min-height: 78px;
+    margin-bottom: 0;
+    font-size: 0.92rem;
+    background: #ffffff;
   }
 
   .section-label {
@@ -370,7 +414,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 14px;
   }
 
   .bead-row {
@@ -526,9 +570,27 @@
       <div class="prayer-box" id="prayDailyBox"></div>
       <div class="prayer-box hidden" id="prayClosingBox"></div>
 
-      <button type="button" class="btn-success" id="markCompleteBtn" onclick="handlePrimaryPrayAction()">
-        Mark Day 1 Complete
-      </button>
+      <!-- OPTIONAL DAILY PRAYER NOTES -->
+      <div id="dailyNotesSection" class="notes-section">
+        <div class="notes-header">
+          <label for="dailyNoteInput" style="margin: 0; font-size: 0.85rem;">
+            Day <span id="noteDayNumber">1</span> Reflection &amp; Notes (Optional)
+          </label>
+          <span id="noteSavedIndicator" style="font-size: 0.75rem; color: var(--success);"></span>
+        </div>
+        <textarea
+          id="dailyNoteInput"
+          class="notes-textarea"
+          oninput="saveDailyNote()"
+          placeholder="Write personal intentions, reflections, or graces received for this day..."
+        ></textarea>
+      </div>
+
+      <!-- OPTIONAL NOVENA EXPLANATION / BACKGROUND (Right before Log Repetition / Mark Complete button) -->
+      <div id="prayExplanationBox" class="explanation-box hidden">
+        <div class="explanation-title">About This Novena</div>
+        <div id="prayExplanationText"></div>
+      </div>
 
       <!-- OPTIONAL ROSARY BEAD COUNTER (Shown only if enabled for this novena) -->
       <div id="rosaryPanel" class="rosary-panel hidden">
@@ -552,6 +614,10 @@
           Tap Bead &mdash; Our Father (Decade 1)
         </button>
       </div>
+
+      <button type="button" class="btn-success" id="markCompleteBtn" onclick="handlePrimaryPrayAction()">
+              Mark Day 1 Complete
+            </button>
 
       <!-- PHONE NOTIFICATION & CALENDAR REMINDER -->
       <div class="reminder-bar">
@@ -614,7 +680,7 @@
       <input type="date" id="novenaStartInput">
 
       <label for="openingPrayerInput">Main / Shared Prayer (Said each repetition/day)</label>
-      <textarea id="openingPrayerInput" placeholder="Paste the prayer said every day or every repetition..."></textarea>
+      <textarea id="openingPrayerInput" placeholder="Type here the prayer said every day or every repetition..."></textarea>
 
       <label class="toggle-row">
         <input type="checkbox" id="includeRosaryCheck">
@@ -629,11 +695,26 @@
       <div id="customDaysSection" class="hidden">
         <div class="day-tabs" id="editorDayTabs"></div>
         <label id="editorDayLabel" for="daySpecificInput">Day 1 Specific Prayer / Meditation</label>
-        <textarea id="daySpecificInput" oninput="updateCurrentEditDayText()" placeholder="Paste Day 1 specific prayer here..."></textarea>
+        <textarea id="daySpecificInput" oninput="updateCurrentEditDayText()" placeholder="Type here Day 1 specific prayer here..."></textarea>
+      </div>
+
+      <!-- OPTIONAL EXPLANATION TOGGLE & INPUT (Right above Closing Prayer) -->
+      <label class="toggle-row">
+        <input type="checkbox" id="hasExplanationCheck" onchange="toggleExplanationEditor()">
+        <span>Add an optional explanation / background for this novena</span>
+      </label>
+
+      <div id="explanationEditorSection" class="hidden">
+        <label for="novenaExplanationInput">Prayer Explanation / History</label>
+        <textarea
+          id="novenaExplanationInput"
+          style="min-height: 85px;"
+          placeholder="Explain the origin, saint, or purpose of this novena..."
+        ></textarea>
       </div>
 
       <label for="closingPrayerInput">Closing Prayer (Optional — e.g., Our Father, Hail Mary, Glory Be)</label>
-      <textarea id="closingPrayerInput" style="min-height:80px;" placeholder="Paste closing prayer repeated each day..."></textarea>
+      <textarea id="closingPrayerInput" style="min-height:80px;" placeholder="Type here the closing prayer repeated each day..."></textarea>
 
       <button type="button" class="btn-primary" style="width:100%; padding:14px; font-size:1rem;" onclick="saveNovena()">
         Save Novena
@@ -725,7 +806,9 @@
     "openingPrayer": "Remember, O most gracious Virgin Mary,\nthat never was it known\nthat anyone who fled to thy protection,\nimplored thy help,\nor sought thy intercession was left unaided.\nInspired by this confidence,\nI fly unto thee, O Virgin of virgins, my Mother;\nto thee do I come,\nbefore thee I stand,\nsinful and sorrowful.\nO Mother of the Word Incarnate,\ndespise not my petitions,\nbut in thy mercy hear and answer me.\nAmen.",
     "hasCustomDays": false,
     "dailyPrayers": [],
-    "closingPrayer": "[Paste optional closing prayer here]"
+    "hasExplanation": false,
+    "explanation": "",
+    "closingPrayer": "[Type here the optional closing prayer here]"
   },
   {
     "title": "Mary, Undoer of Knots (9 Days)",
@@ -746,6 +829,8 @@
       "Day 8 Meditation: [Edit this novena and enter your meditation]",
       "Day 9 Meditation: [Edit this novena and enter your meditation]"
     ],
+    "hasExplanation": false,
+    "explanation": "",
     "closingPrayer": "Closing Prayer:\n\nVirgin Mary, Mother of fair love, Mother who never refuses to come to the aid of a child in need, Mother whose hands never cease to serve your beloved children because they are moved by the divine love and immense mercy that exists in your heart, cast your compassionate eyes upon me and see the snarl of knots that exist in my life.\n\nYou know very well how desperate I am, my pain and how I am bound by these knots.\n\nMary, Mother to whom God entrusted the undoing of the knots in the lives of His children, I entrust into your hands the ribbon of my life.\n\nNo one, not even the evil one himself, can take it away from your precious care. In your hands there is no knot that cannot be undone.\n\nPowerful Mother, by your grace and intercessory power with Your Son and My Liberator, Jesus, take into your hands today this knot...I beg you to undo it for the glory of God, once for all, You are my hope.\n\nO my Lady, you are the only consolation God gives me, the fortification of my feeble strength, the enrichment of my destitution and with Christ the freedom from my chains.\n\nHear my plea.\n\nKeep me, guide me, protect me, o safe refuge!"
   },
   {
@@ -757,6 +842,8 @@
     "openingPrayer": "[Edit this novena to enter your petition/thanksgiving prayer here]",
     "hasCustomDays": false,
     "dailyPrayers": [],
+    "hasExplanation": false,
+    "explanation": "",
     "closingPrayer": "[Edit this novena to enter your closing prayer here]"
   }
 ];
@@ -801,8 +888,11 @@
       openingPrayer: template.openingPrayer || "",
       hasCustomDays: !!template.hasCustomDays,
       dailyPrayers: normalizedDaily,
+      hasExplanation: !!template.hasExplanation,
+      explanation: template.explanation || "",
       closingPrayer: template.closingPrayer || "",
       dayProgress: Array(total).fill(0),
+      dailyNotes: Array(total).fill(""),
       reminderTime: "08:00"
     };
 
@@ -983,6 +1073,17 @@
       repBox.classList.add("hidden");
     }
 
+    const expBox = document.getElementById("prayExplanationBox");
+    const expText = document.getElementById("prayExplanationText");
+    const cleanExplanation = (n.explanation || "").trim();
+    if (cleanExplanation.length > 0) {
+      expText.textContent = cleanExplanation;
+      expBox.classList.remove("hidden");
+    } else {
+      expText.textContent = "";
+      expBox.classList.add("hidden");
+    }
+
     const openingBox = document.getElementById("prayOpeningBox");
     if (n.openingPrayer && n.openingPrayer.trim()) {
       openingBox.textContent = n.openingPrayer;
@@ -1007,6 +1108,7 @@
     } else {
       closingBox.classList.add("hidden");
     }
+    renderDailyNote(n);
 
     const isDayDone = currentReps >= n.repsPerDay;
     const btn = document.getElementById("markCompleteBtn");
@@ -1024,6 +1126,41 @@
     document.getElementById("icsDownloadBtn").textContent = `Add ${total}-Day Phone Alert (.ics)`;
     document.getElementById("reminderTimeInput").value = n.reminderTime || "08:00";
     document.getElementById("notifStatus").textContent = "";
+  }
+
+  function renderDailyNote(novena) {
+    const noteSection = document.getElementById("dailyNotesSection");
+    const noteInput = document.getElementById("dailyNoteInput");
+    const dayLabel = document.getElementById("noteDayNumber");
+    const indicator = document.getElementById("noteSavedIndicator");
+    if (!noteSection || !noteInput) return;
+
+    if (!Array.isArray(novena.dailyNotes)) {
+      novena.dailyNotes = Array(novena.totalDays || 9).fill("");
+    }
+
+    dayLabel.textContent = String(viewingDay);
+    noteInput.value = novena.dailyNotes[viewingDay - 1] || "";
+    indicator.textContent = "";
+  }
+
+  function saveDailyNote() {
+    const n = state.novenas.find(item => item.id === activeNovenaId);
+    if (!n) return;
+
+    const total = n.totalDays || 9;
+    if (!Array.isArray(n.dailyNotes) || n.dailyNotes.length < total) {
+      const existing = Array.isArray(n.dailyNotes) ? n.dailyNotes : [];
+      n.dailyNotes = Array.from({ length: total }, (_, i) => existing[i] || "");
+    }
+
+    n.dailyNotes[viewingDay - 1] = document.getElementById("dailyNoteInput").value;
+    saveState();
+
+    const indicator = document.getElementById("noteSavedIndicator");
+    if (indicator) {
+      indicator.textContent = "Saved";
+    }
   }
 
   function selectViewingDay(dayNum) {
@@ -1130,6 +1267,11 @@
       document.getElementById("hasCustomDaysCheck").checked = !!existingNovena.hasCustomDays;
       document.getElementById("includeRosaryCheck").checked = !!existingNovena.includeRosary;
 
+      const savedExplanation = existingNovena.explanation || "";
+      const hasSavedExplanation = !!existingNovena.hasExplanation || savedExplanation.trim().length > 0;
+      document.getElementById("hasExplanationCheck").checked = hasSavedExplanation;
+      document.getElementById("novenaExplanationInput").value = savedExplanation;
+
       const tDays = existingNovena.totalDays || 9;
       if (["9", "27", "33", "54"].includes(String(tDays))) {
         document.getElementById("totalDaysPreset").value = String(tDays);
@@ -1137,7 +1279,7 @@
       } else {
         document.getElementById("totalDaysPreset").value = "custom";
         document.getElementById("customTotalDaysInput").value = tDays;
-        document.getElementById("customTotalDaysInput").classList.remove("hidden");
+        document.getElementById("customTotalDaysInput").classList.remove("hidden");        
       }
 
       const rDay = existingNovena.repsPerDay || 1;
@@ -1165,11 +1307,14 @@
       document.getElementById("repsPerDayPreset").value = "1";
       document.getElementById("customRepsInput").classList.add("hidden");
       document.getElementById("includeRosaryCheck").checked = false;
+      document.getElementById("hasExplanationCheck").checked = false;
+      document.getElementById("novenaExplanationInput").value = "";
       tempDailyTexts = Array(9).fill("");
     }
 
     editingDayTab = 1;
     toggleCustomDaysEditor();
+    toggleExplanationEditor();
   }
 
   function editCurrentNovena() {
@@ -1182,6 +1327,16 @@
       openNovena(activeNovenaId);
     } else {
       showHome();
+    }
+  }
+
+  function toggleExplanationEditor() {
+    const checked = document.getElementById("hasExplanationCheck").checked;
+    const section = document.getElementById("explanationEditorSection");
+    if (checked) {
+      section.classList.remove("hidden");
+    } else {
+      section.classList.add("hidden");
     }
   }
 
@@ -1218,7 +1373,7 @@
   }
 
   function saveNovena() {
-    const includeRosary = document.getElementById("includeRosaryCheck").checked;
+    const includeRosary = document.getElementById("includeRosaryCheck").checked;    
     const title = document.getElementById("novenaNameInput").value.trim();
     if (!title) {
       alert("Please enter a title for your novena.");
@@ -1233,13 +1388,19 @@
     const closingPrayer = document.getElementById("closingPrayerInput").value;
     const hasCustomDays = document.getElementById("hasCustomDaysCheck").checked;
 
+    const rawExplanation = document.getElementById("novenaExplanationInput").value.trim();
+    const hasExplanation = document.getElementById("hasExplanationCheck").checked && rawExplanation.length > 0;
+    const explanation = hasExplanation ? rawExplanation : "";
+    
     const normalizedDailyTexts = Array.from({ length: totalDays }, (_, i) => tempDailyTexts[i] || "");
 
-    if (editingId) {
+    if (editingId) {      
       const idx = state.novenas.findIndex(n => n.id === editingId);
       if (idx !== -1) {
         const oldProgress = state.novenas[idx].dayProgress || [];
         const resizedProgress = Array.from({ length: totalDays }, (_, i) => oldProgress[i] || 0);
+        const oldNotes = state.novenas[idx].dailyNotes || [];
+        const resizedNotes = Array.from({ length: totalDays }, (_, i) => oldNotes[i] || "");
         state.novenas[idx] = {
           ...state.novenas[idx],
           title,
@@ -1252,7 +1413,10 @@
           hasCustomDays,
           dailyPrayers: normalizedDailyTexts,
           dayProgress: resizedProgress,
-          includeRosary
+          dailyNotes: resizedNotes,
+          includeRosary,
+          hasExplanation,
+          explanation                   
         };
       }
       saveState();
@@ -1268,10 +1432,15 @@
         openingPrayer,
         closingPrayer,
         hasCustomDays,
+        hasExplanation,
+        explanation,
         dailyPrayers: normalizedDailyTexts,
         dayProgress: Array(totalDays).fill(0),
         reminderTime: "08:00",
-        includeRosary
+        dailyNotes: Array(totalDays).fill(""),
+        includeRosary,
+        hasExplanation,
+        explanation    
       };
       state.novenas.unshift(newNovena);
       saveState();
